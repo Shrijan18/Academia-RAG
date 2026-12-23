@@ -169,6 +169,21 @@ def is_complete_request(query):
     
     return False
 
+def _extract_text_content(content) -> str:
+    """Normalize LangChain AIMessage.content (str or list of content blocks) into a plain string."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict) and "text" in item:
+                parts.append(str(item["text"]))
+        return "\n".join(p for p in parts if p)
+    return str(content) if content is not None else ""
+
+
 def summarize_history():
     """Distills old messages into a summary to save tokens."""
     global chat_history, MEMORY_SUMMARY
@@ -189,7 +204,7 @@ def summarize_history():
     llm = ChatGoogleGenerativeAI(model="models/gemini-2.5-flash", api_key=API_KEY)
     try:
         response = llm.invoke(summarizer_prompt)
-        MEMORY_SUMMARY = response.content
+        MEMORY_SUMMARY = _extract_text_content(response.content)
         # Keep only the most recent 2 exchanges in full detail
         chat_history = chat_history[-2:]
     except Exception as e:
@@ -298,8 +313,10 @@ def chatbot(query):
         })
         gen_time = time.time() - gen_start
         
+        answer_text = _extract_text_content(response.content)
+
         # 5. Update Memory (Strip sources, save only Q&A)
-        chat_history.append({"user": query, "bot": response.content})
+        chat_history.append({"user": query, "bot": answer_text})
         summarize_history() # Check if we need to compact memory
 
         sources = [{
@@ -308,8 +325,8 @@ def chatbot(query):
             "metadata": doc.metadata
         } for doc, score in zip(reranked_docs, scores)]
 
-        print("\nresponse.content:\n", response.content )
-        return {"answer": response.content, "sources": sources}
+        print("\nresponse.content:\n", answer_text )
+        return {"answer": answer_text, "sources": sources}
     except Exception as e:
         print("\nresponse.content:\n", str(e) )
         return {"error": str(e), "answer": "Generation Error.", "sources": []}

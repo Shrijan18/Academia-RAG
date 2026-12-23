@@ -12,6 +12,7 @@ import remarkGfm from 'remark-gfm';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { chatService, ChatResponse, Source, SystemStatus, InventoryItem, API_BASE_URL } from './services/api';
+import { Analytics } from "@vercel/analytics/react";
 
 // // Define the types
 type Role = 'student' | 'teacher' | 'admin';
@@ -1031,7 +1032,13 @@ export default function App() {
                               ),
                             }}
                           >
-                            {msg.content}
+                            {typeof msg.content === 'string'
+                              ? msg.content
+                              : Array.isArray(msg.content)
+                                ? (msg.content as Array<{ text?: string } | string>)
+                                    .map((c) => (typeof c === 'string' ? c : c?.text ?? ''))
+                                    .join('\n')
+                                : String(msg.content ?? '')}
                           </ReactMarkdown>
                         </div>
 
@@ -1188,6 +1195,7 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+      <Analytics />
     </div>
   );
 }
